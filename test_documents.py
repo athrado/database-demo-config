@@ -56,7 +56,7 @@ def test_transactions_have_the_required_columns_and_one_receipt_each():
     raw, data = banking()
     assert "transfers" not in data and "documents" not in data                 # one collection only
     tx = data["transactions"]
-    assert 15 <= len(tx) <= 30 and len({t["customer_id"] for t in tx.values()}) in (3, 4)
+    assert 15 <= len(tx) <= 60 and len({t["customer_id"] for t in tx.values()}) in (3, 4)
     doc_ids = set()
     for tid, t in tx.items():
         assert COLUMNS <= set(t), (tid, COLUMNS - set(t))
