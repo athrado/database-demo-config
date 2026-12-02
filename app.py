@@ -320,7 +320,7 @@ if CLEAN:
             if link_key and not rec.get(link_key):                    # with a link configured, records without one are not listed
                 continue
             listed += 1
-            text = rec.get(spec.get("title") or "") or render.title_of(rid, rec, cfg)[0]
+            text = render.day_text(rec.get(spec.get("title") or "") or render.title_of(rid, rec, cfg)[0])
             label = f'<a href="{render.esc(rec[link_key])}" target="_blank" rel="noopener">{render.esc(text)}</a>' if link_key else render.esc(text)
             money = ""
             value = rec.get(amount_key) if amount_key else None
@@ -329,7 +329,7 @@ if CLEAN:
                 currency = str(rec.get("currency") or "")
                 totals[currency] = totals.get(currency, 0) + value
                 money = render.money_text(value, currency)
-            when = rec.get(right_key) if right_key and rec.get(right_key) not in (None, "") else ""
+            when = render.day_text(rec.get(right_key)) if right_key and rec.get(right_key) not in (None, "") else ""
             # three columns (title, date, amount) so that the dates and the amounts line up from row to row
             groups.setdefault(str(rec.get(group_key) or "") if group_key else "", []).append(
                 f'<li><span class="t">{label}</span><span class="d">{render.esc(when)}</span><span class="a">{render.esc(money)}</span></li>')

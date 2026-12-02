@@ -153,9 +153,8 @@ python seed.py --all                        # every config into its own usual ta
 python seed.py --export backup.json --table demoretail
 ```
 
-**Dates stay fresh.** In `data.json`, write `{{today-7d}}`, `{{today+2w}}`, `{{today-1m}}` (or `{{iso:today}}` for
-`2026-10-15`). They are filled in when the config is loaded, so "damage occurred 7 days ago" is always true.
-For fixed days of the previous calendar month or year use `{{lastmonth:3}}` (the 3rd of last month) and `{{lastyear:03-15}}` (15 March last year), or `{{month:today-1m}}` for just the month name. That keeps "last month" and "last year" true whenever the config is loaded.
+**Dates stay fresh, and are always ISO.** In `data.json`, write `{{today-7d}}`, `{{today+2w}}`, `{{today-1m}}`. They are filled in when the config is loaded, so "damage occurred 7 days ago" is always true.
+For fixed days of the previous calendar month or year use `{{lastmonth:3}}` (the 3rd of last month) and `{{lastyear:03-15}}` (15 March last year); `{{monthago:3:12}}` is the 12th, three months back. Every one of them is **stored as `YYYY-MM-DD`** (`2026-10-15`; the old `iso:` prefix is still accepted but not needed), and so should every date you type into `data.json`. The Streamlit app and the generated documents show a stored date as `15 October 2026`. Only a month on its own is not a day: `{{isomonth:today-1m}}` gives `2026-09`, `{{month:today-1m}}` gives `September 2026`.
 
 **Your own config, two ways:**
 

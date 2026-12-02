@@ -32,6 +32,8 @@ from __future__ import annotations
 import html
 import re
 
+from datasets import day_text            # stored dates are ISO (2026-10-15); the app shows them as "15 October 2026"
+
 # ---------------------------------------------------------------- categories
 # (keyword in the collection name -> icon, accent). The first match wins.
 CATEGORIES = [
@@ -239,6 +241,8 @@ def value_html(key, value, record: dict | None = None, cfg: dict | None = None) 
         return '<span style="opacity:.4">–</span>'
     if key in ((cfg or {}).get("mask") or []) and not isinstance(value, (dict, list)):
         return f'<span class="xd-mono">{esc(masked_text(value))}</span>'          # stored in full, shown masked
+    if isinstance(value, str) and day_text(value) != value:
+        return esc(day_text(value))                                                  # stored as 2026-10-15, shown as 15 October 2026
     if kind == "bool":
         return '<span class="xd-badge xd-good">✓ yes</span>' if value else '<span class="xd-badge xd-neutral">✗ no</span>'
     if kind in ("status", "state"):
@@ -315,14 +319,14 @@ def title_of(record_id: str, record: dict, cfg: dict) -> tuple[str, str | None]:
     """(title text, key it came from). Falls back to the record id."""
     wanted = cfg.get("title")
     if wanted and wanted != "id" and record.get(wanted) not in (None, ""):
-        return str(record[wanted]), wanted
+        return day_text(record[wanted]), wanted
     if wanted == "id":
         return record_id, None
     lowered = {norm(k): k for k in record}
     for candidate in TITLE_KEYS:
         key = lowered.get(candidate)
         if key and isinstance(record[key], (str, int, float)) and record[key] != "":
-            return str(record[key]), key
+            return day_text(record[key]), key
     return record_id, None
 
 

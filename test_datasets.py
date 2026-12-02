@@ -46,22 +46,38 @@ def test_customers_work_with_the_example_flow():
 def test_placeholders():
     today = date(2026, 3, 31)
     r = lambda text: datasets.resolve_placeholders(text, today)
-    assert r("{{today}}") == "31 March 2026"
-    assert r("{{today-7d}}") == "24 March 2026"
-    assert r("{{today+2w}}") == "14 April 2026"
-    assert r("{{ today - 1m }}") == "28 February 2026"            # month end is clamped
-    assert r("{{today+10m}}") == "31 January 2027"
-    assert r("{{iso:today+3d}}") == "2026-04-03"
+    assert r("{{today}}") == "2026-03-31"                         # every day is stored as YYYY-MM-DD
+    assert r("{{today-7d}}") == "2026-03-24"
+    assert r("{{today+2w}}") == "2026-04-14"
+    assert r("{{ today - 1m }}") == "2026-02-28"                  # month end is clamped
+    assert r("{{today+10m}}") == "2027-01-31"
+    assert r("{{iso:today+3d}}") == "2026-04-03"                  # the iso: prefix still works and gives the same
     assert r("{{isomonth:today}}") == "2026-03" and r("{{isomonth:today-3m}}") == "2025-12"
     assert r("{{month:today}}") == "March 2026" and r("{{month:today-2m}}") == "January 2026" and r("{{month:today-3m}}") == "December 2025"
     assert r({"a": ["x {{iso:today}} y", 5, None]}) == {"a": ["x 2026-03-31 y", 5, None]}
-    assert r("{{lastmonth:3}}") == "3 February 2026" and r("{{lastmonth:31}}") == "28 February 2026" and r("{{iso:lastmonth:15}}") == "2026-02-15"
-    assert r("{{lastyear:03-15}}") == "15 March 2025" and r("{{iso:lastyear:02-29}}") == "2025-02-28"
-    assert datasets.resolve_placeholders("{{lastmonth:5}}", date(2026, 1, 10)) == "5 December 2025"
-    assert r("{{monthago:3:12}}") == "12 December 2025" and r("{{iso:monthago:1:31}}") == "2026-02-28" and r("{{monthago:14:5}}") == "5 January 2025"
-    assert datasets.resolve_placeholders("{{monthago:2:3}}", date(2026, 1, 10)) == "3 November 2025"
+    assert r("{{lastmonth:3}}") == "2026-02-03" and r("{{lastmonth:28}}") == "2026-02-28" and r("{{lastmonth:31}}") == "2026-02-28" and r("{{iso:lastmonth:15}}") == "2026-02-15"
+    assert r("{{lastyear:03-15}}") == "2025-03-15" and r("{{iso:lastyear:02-29}}") == "2025-02-28"
+    assert datasets.resolve_placeholders("{{lastmonth:5}}", date(2026, 1, 10)) == "2025-12-05"
+    assert r("{{monthago:3:12}}") == "2025-12-12" and r("{{iso:monthago:1:31}}") == "2026-02-28" and r("{{monthago:14:5}}") == "2025-01-05"
+    assert datasets.resolve_placeholders("{{monthago:2:3}}", date(2026, 1, 10)) == "2025-11-03"
     assert r("{{mese:today-1m}}") == "febbraio" and r("{{mese:today}}") == "marzo" and r("Affitto {{mese:today-3m}}") == "Affitto dicembre"
     assert r("no placeholder") == "no placeholder"
+
+
+def test_every_stored_date_is_iso_and_the_app_shows_it_in_words():
+    for d in datasets.list_datasets():                                    # no placeholder or literal gives a date in words
+        for collection, records in datasets.resolve_placeholders(d.data).items():
+            for rid, record in records.items():
+                for key, value in record.items():
+                    if isinstance(value, str) and re.search(r"\b\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b", value):
+                        raise AssertionError(f"{d.name}/{collection}/{rid}/{key} is not ISO: {value}")
+    assert datasets.day_text("2026-10-15") == "15 October 2026" and datasets.day_text("1986-03-03") == "3 March 1986"
+    assert datasets.day_text("2026-13-45") == "2026-13-45" and datasets.day_text("2026-10-15T09:00") == "2026-10-15T09:00"      # not one valid day: unchanged
+    assert datasets.day_text("Maria") == "Maria" and datasets.day_text(42) == "42" and datasets.day_text(None) == "None"
+    import render
+    assert "15 October 2026" in render.value_html("booking_date", "2026-10-15") and "2026-10-15" not in render.value_html("booking_date", "2026-10-15")
+    assert "3 March 1986" in render.value_html("date_of_birth", "1986-03-03")
+    assert render.title_of("TX1", {"date": "2026-10-15"}, {"title": "date"})[0] == "15 October 2026"
 
 
 def test_table_names():

@@ -12,7 +12,7 @@
       },
       "notes": [],
       "loyalty_points": 2340,
-      "member_since": "12 March 2021"
+      "member_since": "2021-03-12"
     },
     "C002": {
       "name": "Liam Carter",
@@ -26,7 +26,7 @@
       },
       "notes": [],
       "loyalty_points": 870,
-      "member_since": "02 September 2023"
+      "member_since": "2023-09-02"
     },
     "C003": {
       "name": "Olivia Brown",
@@ -40,7 +40,7 @@
       },
       "notes": [],
       "loyalty_points": 120,
-      "member_since": "19 May 2025"
+      "member_since": "2025-05-19"
     },
     "C004": {
       "name": "Noah Patel",
@@ -54,7 +54,7 @@
       },
       "notes": [],
       "loyalty_points": 3015,
-      "member_since": "30 January 2020"
+      "member_since": "2020-01-30"
     }
   },
   "orders": {

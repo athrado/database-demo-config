@@ -11,7 +11,7 @@
         "contact_by": "email"
       },
       "notes": [],
-      "date_of_birth": "12 May 1982",
+      "date_of_birth": "1982-05-12",
       "gp": "Dr. Anna Weber",
       "allergies": [
         "Penicillin"
@@ -28,7 +28,7 @@
         "contact_by": "phone"
       },
       "notes": [],
-      "date_of_birth": "03 October 1969",
+      "date_of_birth": "1969-10-03",
       "gp": "Dr. Lukas Meier",
       "allergies": [
         "Pollen",
@@ -46,7 +46,7 @@
         "contact_by": "sms"
       },
       "notes": [],
-      "date_of_birth": "25 January 1995",
+      "date_of_birth": "1995-01-25",
       "gp": "Dr. Mehmet Yilmaz",
       "allergies": []
     },
@@ -61,7 +61,7 @@
         "contact_by": "email"
       },
       "notes": [],
-      "date_of_birth": "08 August 1958",
+      "date_of_birth": "1958-08-08",
       "gp": "Dr. Sophie Martin",
       "allergies": [
         "Latex"

@@ -80,8 +80,8 @@ def build_pdf(tx: dict, data: dict) -> bytes:
     rows = [
         ("Document number", tx["doc_id"]),
         ("Reference", tx.get("reference", "")),
-        ("Booking date", tx.get("booking_date", "")),
-        ("Value date", tx.get("value_date", "")),
+        ("Booking date", datasets.day_text(tx.get("booking_date", ""))),       # stored as 2026-10-15, printed as 15 October 2026
+        ("Value date", datasets.day_text(tx.get("value_date", ""))),
         ("Payment type", tx.get("payment_type", "")),
         ("Status", str(tx.get("status", "")).capitalize()),
         ("Customer", customer.get("name", "")),
@@ -104,7 +104,7 @@ def customer_page(customer_id: str, customer: dict, transactions: dict) -> str:
     sections = ""
     for kind, items in sorted(groups.items()):
         rows = "".join(f'<li><a href="{html.escape(t["doc_url"], quote=True)}" target="_blank" rel="noopener">{html.escape(t.get("doc_title") or t["doc_id"])}</a>'
-                       f'<span class="d">{html.escape(str(t.get("booking_date", "")))}</span></li>' for t in items)
+                       f'<span class="d">{html.escape(datasets.day_text(t.get("booking_date", "")))}</span></li>' for t in items)
         sections += f"<h2>{html.escape(kind)}s <span class=\"n\">{len(items)}</span></h2><ul>{rows}</ul>"
     name = html.escape(customer.get("name", customer_id))
     return f"""<!doctype html>

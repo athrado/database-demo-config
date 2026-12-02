@@ -13,16 +13,16 @@ put back to its starting state in one click. Every load writes a marker record (
 saying which config it was and when.
 
 Dates that should always look fresh are written as placeholders in data.json and resolved when
-the config is loaded:
+the config is loaded. Every date is stored in ISO format, YYYY-MM-DD (the Streamlit app shows it as
+"15 October 2026", see day_text); the prefix iso: is still accepted but no longer needed:
 
-    {{today}}        15 October 2026          {{iso:today}}       2026-10-15
-    {{today-7d}}     8 October 2026           {{iso:today+3d}}   2026-10-18
-    {{today+2w}}     29 October 2026          {{today-1m}}        15 September 2026
-                                              {{month:today-1m}}  September 2026      {{isomonth:today-1m}}  2026-09
-                                              {{mese:today-1m}}   settembre   (the month name in Italian)
-    {{lastmonth:3}}  3 September 2026         {{iso:lastmonth:3}} 2026-09-03   (a fixed day of the previous calendar month)
-    {{lastyear:03-15}}  15 March 2025                                       (a fixed day of the previous calendar year)
-    {{monthago:3:12}}  12 July 2026                                         (the 12th, three calendar months back)
+    {{today}}        2026-10-15               {{today-7d}}        2026-10-08
+    {{today+2w}}     2026-10-29               {{today-1m}}        2026-09-15
+    {{lastmonth:3}}  2026-09-03               (a fixed day of the previous calendar month)
+    {{lastyear:03-15}}  2025-03-15            (a fixed day of the previous calendar year)
+    {{monthago:3:12}}   2026-07-12            (the 12th, three calendar months back)
+    {{month:today-1m}}  September 2026        {{isomonth:today-1m}}  2026-09     (a month, not a day)
+    {{mese:today-1m}}   settembre             (the month name in Italian)
     {{docs:DOC8001.pdf}}  the link to a document file in the Blob container (EXT_DATA_DOCS_URL + EXT_DATA_DOCS_SAS in .env)
 """
 from __future__ import annotations
@@ -73,6 +73,23 @@ class Dataset:
 
 
 # ---------------------------------------------------------------- placeholders
+_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def day_text(value) -> str:
+    """How a stored date is shown to people: "2026-10-15" -> "15 October 2026". Only a text that is exactly one valid
+    YYYY-MM-DD day is changed (anything else comes back as it was), so it is safe to call on any value. The data itself
+    always keeps the ISO form."""
+    text = str(value)
+    if not _ISO_DAY.fullmatch(text):
+        return text
+    try:
+        day = date.fromisoformat(text)
+    except ValueError:
+        return text
+    return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
+
+
 def _shift(day: date, sign: str, amount: int, unit: str) -> date:
     amount = amount if sign == "+" else -amount
     if unit == "d":
@@ -98,7 +115,7 @@ def resolve_placeholders(value, today: date | None = None):
             return f"{_MONTHS[day.month - 1]} {day.year}"
         if match.group(1) == "mese:":
             return _MESI[day.month - 1]
-        return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
+        return day.isoformat()                                          # a day (with or without iso:) is always YYYY-MM-DD
 
     def calendar_day(match: re.Match) -> str:
         kind, spec = match.group(2), match.group(3)
@@ -110,8 +127,7 @@ def resolve_placeholders(value, today: date | None = None):
         else:
             year, (month, day) = today.year - 1, ((int(p) for p in spec.split("-")) if "-" in spec else (1, int(spec)))
         day = min(day, calendar.monthrange(year, month)[1])
-        d = date(year, month, day)
-        return d.isoformat() if match.group(1) else f"{d.day} {_MONTHS[d.month - 1]} {d.year}"
+        return date(year, month, day).isoformat()                       # always YYYY-MM-DD (the iso: prefix is optional)
 
     def docs_link(match: re.Match) -> str:
         load_dotenv()

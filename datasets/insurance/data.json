@@ -11,7 +11,7 @@
         "contact_by": "email"
       },
       "notes": [],
-      "date_of_birth": "03 March 1986",
+      "date_of_birth": "1986-03-03",
       "policy_number": "2594",
       "account_no": "2344",
       "joint_policy_holder": "Lucien Berthier",
@@ -32,7 +32,7 @@
         "contact_by": "email"
       },
       "notes": [],
-      "date_of_birth": "03 March 1986",
+      "date_of_birth": "1986-03-03",
       "policy_number": "2595",
       "account_no": "2345",
       "joint_policy_holder": "Lucian Bertram",
@@ -53,7 +53,7 @@
         "contact_by": "phone"
       },
       "notes": [],
-      "date_of_birth": "17 June 1979",
+      "date_of_birth": "1979-06-17",
       "policy_number": "2201",
       "account_no": "3102",
       "partner": "Isabelle Martin",
@@ -72,7 +72,7 @@
         "contact_by": "email"
       },
       "notes": [],
-      "date_of_birth": "05 September 1990",
+      "date_of_birth": "1990-09-05",
       "policy_number": "2202",
       "account_no": "4488"
     },
@@ -87,7 +87,7 @@
         "contact_by": "sms"
       },
       "notes": [],
-      "date_of_birth": "29 December 1983",
+      "date_of_birth": "1983-12-29",
       "policy_number": "2203",
       "account_no": "5521",
       "partner": "Sarah Moreau",

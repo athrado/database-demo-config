@@ -28,7 +28,8 @@ def banking(today=TODAY):
 
 
 def day(text: str) -> date:
-    return datetime.strptime(text, "%d %B %Y").date()
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", text), f"not an ISO date: {text}"          # dates are stored as YYYY-MM-DD
+    return date.fromisoformat(text)
 
 
 def digits(text: str) -> str:
@@ -118,7 +119,7 @@ def test_messy_payee_names_are_there_on_purpose():
 def test_dates_follow_the_day_the_dataset_is_loaded():
     raw, _ = banking()
     jan = datasets.resolve_placeholders(raw, date(2027, 1, 15))["transactions"]
-    assert {t["booking_date"] for t in jan.values() if "Ferrari" in t["beneficiary_name"] or "Ferari" in t["beneficiary_name"]} >= {"3 December 2026", "15 December 2026", "28 December 2026"}
+    assert {t["booking_date"] for t in jan.values() if "Ferrari" in t["beneficiary_name"] or "Ferari" in t["beneficiary_name"]} >= {"2026-12-03", "2026-12-15", "2026-12-28"}
     renovation_years = {day(t["booking_date"]).year for t in jan.values() if t["customer_id"] == "C004" and "Vitale" in t["beneficiary_name"].title()}
     assert renovation_years == {2026}                                                              # "last year" moved on
 
@@ -191,8 +192,9 @@ def test_every_receipt_becomes_a_valid_pdf_with_its_own_data():
     _, data = banking()
     for tid, t in data["transactions"].items():
         text = check_pdf(md.build_pdf(t, data))
-        for expected in (t["doc_id"], t["reference"], t["booking_date"], t["value_date"], t["payment_type"]):
-            assert expected in text, (tid, expected)
+        for expected in (t["doc_id"], t["reference"], datasets.day_text(t["booking_date"]), datasets.day_text(t["value_date"]), t["payment_type"]):
+            assert expected in text, (tid, expected)                              # stored as 2026-10-15, printed as 15 October 2026
+        assert t["booking_date"] not in text, tid
     first = data["transactions"]["TX1001"]
     text = check_pdf(md.build_pdf(first, data))
     for expected in ("Transfer receipt", "Alessandro Conti", "Giorgio Ferrari", "EUR 400.00", "Impianto elettrico cucina", "IT"):
@@ -202,15 +204,16 @@ def test_every_receipt_becomes_a_valid_pdf_with_its_own_data():
 
 
 def test_customer_page_lists_only_their_documents_with_links_and_escapes():
-    txs = {"A": {"customer_id": "C9", "doc_id": "D1", "doc_category": "Transfer receipt", "doc_title": "Receipt <b>x</b>", "booking_date": "1 May 2026",
+    txs = {"A": {"customer_id": "C9", "doc_id": "D1", "doc_category": "Transfer receipt", "doc_title": "Receipt <b>x</b>", "booking_date": "2026-05-01",
                  "doc_url": "https://x.example/D1.pdf?sv=1&sig=a%3D"},
-           "B": {"customer_id": "C9", "doc_id": "D2", "doc_category": "Card receipt", "doc_title": "Card", "booking_date": "2 May 2026", "doc_url": "https://x.example/D2.pdf"},
+           "B": {"customer_id": "C9", "doc_id": "D2", "doc_category": "Card receipt", "doc_title": "Card", "booking_date": "2026-05-02", "doc_url": "https://x.example/D2.pdf"},
            "C": {"customer_id": "C1", "doc_id": "D3", "doc_category": "Transfer receipt", "doc_title": "Other customer", "booking_date": "", "doc_url": "https://x.example/D3.pdf"}}
     page = md.customer_page("C9", {"name": "Test <User>"}, txs)
     assert page.count("<li>") == 2 and "D3.pdf" not in page
     assert 'href="https://x.example/D1.pdf?sv=1&amp;sig=a%3D"' in page            # the & in the SAS is escaped for HTML
     assert "&lt;b&gt;x&lt;/b&gt;" in page and "<b>x</b>" not in page and "&lt;User&gt;" in page
     assert md.FOOTER in page
+    assert "1 May 2026" in page and "2026-05-01" not in page                       # the page shows the stored ISO date in words
     assert "No documents yet" in md.customer_page("C5", {"name": "Nobody"}, txs)
 
 
