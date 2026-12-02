@@ -31,8 +31,24 @@ from __future__ import annotations
 
 import html
 import re
+import threading
 
-from datasets import day_text            # stored dates are ISO (2026-10-15); the app shows them as "15 October 2026"
+from datasets import date_text           # stored dates are ISO (2026-10-15, 2026-09); the app shows them as "15 October 2026", "September 2026"
+
+# How dates are shown. The data is never changed: it always holds YYYY-MM-DD. Each browser session runs in its own thread, so the
+# choice (the "ISO dates" toggle in the sidebar) is kept per thread and set at the start of every run of the page.
+_date_style = threading.local()
+
+
+def set_iso_dates(iso: bool) -> None:
+    """True: show dates as stored (2026-10-15). False (the default): show them spelled out (15 October 2026)."""
+    _date_style.iso = bool(iso)
+
+
+def shown_date(value) -> str:
+    """A stored day or month as the page shows it: as stored in ISO mode, spelled out otherwise. Anything that is not exactly one ISO day
+    (YYYY-MM-DD) or month (YYYY-MM) is unchanged."""
+    return str(value) if getattr(_date_style, "iso", False) else date_text(value)
 
 # ---------------------------------------------------------------- categories
 # (keyword in the collection name -> icon, accent). The first match wins.
@@ -241,8 +257,8 @@ def value_html(key, value, record: dict | None = None, cfg: dict | None = None) 
         return '<span style="opacity:.4">–</span>'
     if key in ((cfg or {}).get("mask") or []) and not isinstance(value, (dict, list)):
         return f'<span class="xd-mono">{esc(masked_text(value))}</span>'          # stored in full, shown masked
-    if isinstance(value, str) and day_text(value) != value:
-        return esc(day_text(value))                                                  # stored as 2026-10-15, shown as 15 October 2026
+    if isinstance(value, str) and date_text(value) != value:
+        return esc(shown_date(value))                                                 # stored as 2026-10-15, shown as 15 October 2026 (or as stored)
     if kind == "bool":
         return '<span class="xd-badge xd-good">✓ yes</span>' if value else '<span class="xd-badge xd-neutral">✗ no</span>'
     if kind in ("status", "state"):
@@ -319,14 +335,14 @@ def title_of(record_id: str, record: dict, cfg: dict) -> tuple[str, str | None]:
     """(title text, key it came from). Falls back to the record id."""
     wanted = cfg.get("title")
     if wanted and wanted != "id" and record.get(wanted) not in (None, ""):
-        return day_text(record[wanted]), wanted
+        return shown_date(record[wanted]), wanted
     if wanted == "id":
         return record_id, None
     lowered = {norm(k): k for k in record}
     for candidate in TITLE_KEYS:
         key = lowered.get(candidate)
         if key and isinstance(record[key], (str, int, float)) and record[key] != "":
-            return day_text(record[key]), key
+            return shown_date(record[key]), key
     return record_id, None
 
 
@@ -351,9 +367,10 @@ def period_text(record: dict, period: dict, today=None) -> str | None:
     when = str(day or "")
     try:
         d = _dt.date.fromisoformat(when)
-        today = today or _dt.date.today()
-        names = {0: "Today", 1: "Tomorrow", -1: "Yesterday"}
-        when = names.get((d - today).days) or f"{d:%a} {d.day} {d:%b %Y}"
+        if not getattr(_date_style, "iso", False):                                 # in ISO mode the day stays as stored
+            today = today or _dt.date.today()
+            names = {0: "Today", 1: "Tomorrow", -1: "Yesterday"}
+            when = names.get((d - today).days) or f"{d:%a} {d.day} {d:%b %Y}"
     except ValueError:
         pass
     times = " – ".join(str(t) for t in (start, end) if t)

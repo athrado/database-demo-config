@@ -13,16 +13,17 @@ put back to its starting state in one click. Every load writes a marker record (
 saying which config it was and when.
 
 Dates that should always look fresh are written as placeholders in data.json and resolved when
-the config is loaded. Every date is stored in ISO format, YYYY-MM-DD (the Streamlit app shows it as
-"15 October 2026", see day_text); the prefix iso: is still accepted but no longer needed:
+the config is loaded. Every date is stored in ISO format, YYYY-MM-DD, and a month and year as YYYY-MM (the Streamlit app shows them as
+"15 October 2026" and "September 2026", or as stored with its "ISO dates" switch, see date_text); the prefix iso:
+is still accepted but no longer needed:
 
     {{today}}        2026-10-15               {{today-7d}}        2026-10-08
     {{today+2w}}     2026-10-29               {{today-1m}}        2026-09-15
     {{lastmonth:3}}  2026-09-03               (a fixed day of the previous calendar month)
     {{lastyear:03-15}}  2025-03-15            (a fixed day of the previous calendar year)
     {{monthago:3:12}}   2026-07-12            (the 12th, three calendar months back)
-    {{month:today-1m}}  September 2026        {{isomonth:today-1m}}  2026-09     (a month, not a day)
-    {{mese:today-1m}}   settembre             (the month name in Italian)
+    {{month:today-1m}}  2026-09               (a month and year: YYYY-MM; {{isomonth:today-1m}} is the same)
+    {{mese:today-1m}}   settembre             (just the month name, in Italian: a word, not a date)
     {{docs:DOC8001.pdf}}  the link to a document file in the Blob container (EXT_DATA_DOCS_URL + EXT_DATA_DOCS_SAS in .env)
 """
 from __future__ import annotations
@@ -90,6 +91,25 @@ def day_text(value) -> str:
     return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
 
 
+_ISO_MONTH = re.compile(r"(\d{4})-(\d{2})")
+
+
+def month_text(value) -> str:
+    """How a stored month is shown to people: "2026-09" -> "September 2026". Only a text that is exactly one YYYY-MM (a real
+    month, years 1900 to 2199) is changed; anything else comes back as it was."""
+    text = str(value)
+    found = _ISO_MONTH.fullmatch(text)
+    if not found or not (1900 <= int(found.group(1)) <= 2199 and 1 <= int(found.group(2)) <= 12):
+        return text
+    return f"{_MONTHS[int(found.group(2)) - 1]} {found.group(1)}"
+
+
+def date_text(value) -> str:
+    """A stored day (2026-10-15 -> 15 October 2026) or a stored month (2026-09 -> September 2026) spelled out; anything else unchanged."""
+    text = day_text(value)
+    return text if text != str(value) else month_text(value)
+
+
 def _shift(day: date, sign: str, amount: int, unit: str) -> date:
     amount = amount if sign == "+" else -amount
     if unit == "d":
@@ -109,10 +129,8 @@ def resolve_placeholders(value, today: date | None = None):
         day = _shift(today, match.group(2), int(match.group(3)), match.group(4)) if match.group(2) else today
         if match.group(1) == "iso:":
             return day.isoformat()
-        if match.group(1) == "isomonth:":
-            return f"{day.year}-{day.month:02d}"
-        if match.group(1) == "month:":
-            return f"{_MONTHS[day.month - 1]} {day.year}"
+        if match.group(1) in ("isomonth:", "month:"):
+            return f"{day.year}-{day.month:02d}"                        # a month and year is always YYYY-MM
         if match.group(1) == "mese:":
             return _MESI[day.month - 1]
         return day.isoformat()                                          # a day (with or without iso:) is always YYYY-MM-DD

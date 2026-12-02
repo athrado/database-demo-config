@@ -49,6 +49,7 @@ MAIN_ONLY = DEMO_MODE == "main"
 st.set_page_config(page_title="Your records" if CLEAN else "Database demo config", page_icon="🗄️", layout="centered" if CLEAN else "wide",
                    initial_sidebar_state="collapsed" if CLEAN or DEMO or (FOCUS_COLLECTION and FILTERED) else "auto")
 st.markdown(render.CSS, unsafe_allow_html=True)
+render.set_iso_dates(st.session_state.get("iso_dates", False))             # the "ISO dates" toggle in the sidebar; only how dates are shown, never the data
 if DEMO:
     st.markdown(
         """
@@ -226,7 +227,7 @@ def to_error(exc: Exception) -> None:
 
 def pretty_time(iso: str) -> str:
     try:
-        return datetime.fromisoformat(iso).strftime("%d %b %Y %H:%M UTC")
+        return datetime.fromisoformat(iso).strftime("%Y-%m-%d %H:%M UTC" if st.session_state.get("iso_dates") else "%d %b %Y %H:%M UTC")
     except (TypeError, ValueError):
         return str(iso)
 
@@ -320,7 +321,7 @@ if CLEAN:
             if link_key and not rec.get(link_key):                    # with a link configured, records without one are not listed
                 continue
             listed += 1
-            text = render.day_text(rec.get(spec.get("title") or "") or render.title_of(rid, rec, cfg)[0])
+            text = render.shown_date(rec.get(spec.get("title") or "") or render.title_of(rid, rec, cfg)[0])
             label = f'<a href="{render.esc(rec[link_key])}" target="_blank" rel="noopener">{render.esc(text)}</a>' if link_key else render.esc(text)
             money = ""
             value = rec.get(amount_key) if amount_key else None
@@ -329,7 +330,7 @@ if CLEAN:
                 currency = str(rec.get("currency") or "")
                 totals[currency] = totals.get(currency, 0) + value
                 money = render.money_text(value, currency)
-            when = render.day_text(rec.get(right_key)) if right_key and rec.get(right_key) not in (None, "") else ""
+            when = render.shown_date(rec.get(right_key)) if right_key and rec.get(right_key) not in (None, "") else ""
             # three columns (title, date, amount) so that the dates and the amounts line up from row to row
             groups.setdefault(str(rec.get(group_key) or "") if group_key else "", []).append(
                 f'<li><span class="t">{label}</span><span class="d">{render.esc(when)}</span><span class="a">{render.esc(money)}</span></li>')
@@ -697,6 +698,9 @@ with st.sidebar:
         st.session_state["dark_mode"] = st.context.theme.get("type") == "dark"
     st.toggle("🌙 Dark mode", key="dark_mode", on_change=lambda: st.session_state.update(_apply_theme=st.session_state["dark_mode"]),
               help="Switches between the light and the dark look. The page reloads once; your choice is remembered in this browser.")
+    st.toggle("📅 ISO dates", key="iso_dates",
+              help="Off (the default): dates are spelled out, like 15 October 2026 or September 2026. On: dates are shown as they are stored, like 2026-10-15 or 2026-09. "
+                   "Only the display changes, never the data in the table or in the seed data.")
     if "_apply_theme" in st.session_state:                            # Streamlit has no call for this: it keeps the choice in the browser
         name = "Dark" if st.session_state.pop("_apply_theme") else "Light"
         st.html("<script>"

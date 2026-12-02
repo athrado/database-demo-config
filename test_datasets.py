@@ -53,7 +53,7 @@ def test_placeholders():
     assert r("{{today+10m}}") == "2027-01-31"
     assert r("{{iso:today+3d}}") == "2026-04-03"                  # the iso: prefix still works and gives the same
     assert r("{{isomonth:today}}") == "2026-03" and r("{{isomonth:today-3m}}") == "2025-12"
-    assert r("{{month:today}}") == "March 2026" and r("{{month:today-2m}}") == "January 2026" and r("{{month:today-3m}}") == "December 2025"
+    assert r("{{month:today}}") == "2026-03" and r("{{month:today-2m}}") == "2026-01" and r("{{month:today-3m}}") == "2025-12"      # a month is YYYY-MM too
     assert r({"a": ["x {{iso:today}} y", 5, None]}) == {"a": ["x 2026-03-31 y", 5, None]}
     assert r("{{lastmonth:3}}") == "2026-02-03" and r("{{lastmonth:28}}") == "2026-02-28" and r("{{lastmonth:31}}") == "2026-02-28" and r("{{iso:lastmonth:15}}") == "2026-02-15"
     assert r("{{lastyear:03-15}}") == "2025-03-15" and r("{{iso:lastyear:02-29}}") == "2025-02-28"
@@ -74,8 +74,19 @@ def test_every_stored_date_is_iso_and_the_app_shows_it_in_words():
     assert datasets.day_text("2026-10-15") == "15 October 2026" and datasets.day_text("1986-03-03") == "3 March 1986"
     assert datasets.day_text("2026-13-45") == "2026-13-45" and datasets.day_text("2026-10-15T09:00") == "2026-10-15T09:00"      # not one valid day: unchanged
     assert datasets.day_text("Maria") == "Maria" and datasets.day_text(42) == "42" and datasets.day_text(None) == "None"
+    assert datasets.month_text("2026-09") == "September 2026" and datasets.month_text("2025-12") == "December 2025"      # a month and year
+    assert datasets.month_text("2026-13") == "2026-13" and datasets.month_text("2026-00") == "2026-00" and datasets.month_text("0012-05") == "0012-05"
+    assert datasets.month_text("2026-09-01") == "2026-09-01" and datasets.month_text("Sept 2026") == "Sept 2026"
+    assert datasets.date_text("2026-10-15") == "15 October 2026" and datasets.date_text("2026-09") == "September 2026" and datasets.date_text("hello") == "hello"
     import render
     assert "15 October 2026" in render.value_html("booking_date", "2026-10-15") and "2026-10-15" not in render.value_html("booking_date", "2026-10-15")
+    assert "September 2026" in render.value_html("month", "2026-09") and "September 2026" in render.value_html("period", "2026-09")
+    render.set_iso_dates(True)                                                                  # the sidebar switch: only the display changes
+    try:
+        assert "2026-09" in render.value_html("month", "2026-09") and "September" not in render.value_html("month", "2026-09")
+        assert "2026-10-15" in render.value_html("booking_date", "2026-10-15") and render.title_of("T", {"date": "2026-10-15"}, {"title": "date"})[0] == "2026-10-15"
+    finally:
+        render.set_iso_dates(False)
     assert "3 March 1986" in render.value_html("date_of_birth", "1986-03-03")
     assert render.title_of("TX1", {"date": "2026-10-15"}, {"title": "date"})[0] == "15 October 2026"
 

@@ -108,6 +108,23 @@ def test_the_list_style_looks_like_the_documents_overview():
     assert 'class="xd-card' in " ".join(m.value for m in at.markdown)                       # without style=list: the cards
 
 
+def test_the_iso_dates_toggle_changes_only_how_dates_are_shown():
+    from datetime import date
+    iso = date.today().isoformat()
+    words = datasets.day_text(iso)
+    at, _ = open_app(collection="password_requests", ids="PR6002")                            # PR6002 was requested today
+    card = " ".join(m.value for m in at.markdown if 'class="xd-card' in m.value)
+    assert words in card and iso not in card                                                   # default: spelled out
+    assert at.toggle(key="iso_dates").value is False
+    at.toggle(key="iso_dates").set_value(True).run()
+    assert not at.exception, at.exception
+    card = " ".join(m.value for m in at.markdown if 'class="xd-card' in m.value)
+    assert iso in card and words not in card                                                   # ISO: as stored
+    assert store.LocalStore(folder / "demobanking.json").get("password_requests", "PR6002")["requested"] == iso   # the data is ISO either way
+    at.toggle(key="iso_dates").set_value(False).run()
+    assert words in " ".join(m.value for m in at.markdown if 'class="xd-card' in m.value)     # and back
+
+
 HIDE_CHROME = '[data-testid="stHeader"]'
 
 
