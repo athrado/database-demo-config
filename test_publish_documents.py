@@ -186,7 +186,7 @@ def test_the_right_password_builds_and_uploads_everything():
     data = banking_data()
     assert {f"{t['doc_id']}.pdf" for t in data["transactions"].values()} | {f"documents-{c}.html" for c in data["customers"]} == names
     assert all(path.endswith(WRITE_SAS) for path, _, _ in server.puts)
-    assert "Updated 29 PDFs and 6 pages" in sidebar_text(at) and "SECRETSIG" not in sidebar_text(at) and PASSWORD not in sidebar_text(at)
+    assert f"Updated {len(data['transactions'])} PDFs and {len(data['customers'])} pages" in sidebar_text(at) and "SECRETSIG" not in sidebar_text(at) and PASSWORD not in sidebar_text(at)
     pages = {p.split("?")[0].rsplit("/", 1)[1]: body for p, _, body in server.puts if p.startswith("/documents/documents-")}
     assert f"{server.url}/DOC8001.pdf".encode() in pages["documents-C004.html"] and b"SECRETSIG" not in pages["documents-C004.html"]    # the write token never reaches a page
 
@@ -200,7 +200,9 @@ def test_an_upload_error_is_shown_without_the_token():
     server.shutdown()
     assert not at.exception, at.exception
     text = sidebar_text(at)
-    assert "Uploaded 2 files of 35, then stopped" in text and "AuthenticationFailed" in text and "SECRETSIG" not in text
+    data = banking_data()
+    total = len(data["transactions"]) + len(data["customers"])
+    assert f"Uploaded 2 files of {total}, then stopped" in text and "AuthenticationFailed" in text and "SECRETSIG" not in text
 
 
 if __name__ == "__main__":
