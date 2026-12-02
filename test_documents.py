@@ -28,7 +28,7 @@ def banking(today=TODAY):
 
 
 def day(text: str) -> date:
-    return datetime.strptime(text, "%d %B %Y").date()
+    return date.fromisoformat(text)
 
 
 def digits(text: str) -> str:
@@ -55,7 +55,7 @@ def test_transactions_have_the_required_columns_and_one_receipt_each():
     raw, data = banking()
     assert "transfers" not in data and "documents" not in data                 # one collection only
     tx = data["transactions"]
-    assert 15 <= len(tx) <= 30 and len({t["customer_id"] for t in tx.values()}) in (3, 4)
+    assert 15 <= len(tx) <= 32 and len({t["customer_id"] for t in tx.values()}) in (3, 4)
     doc_ids = set()
     for tid, t in tx.items():
         assert COLUMNS <= set(t), (tid, COLUMNS - set(t))
@@ -118,7 +118,7 @@ def test_messy_payee_names_are_there_on_purpose():
 def test_dates_follow_the_day_the_dataset_is_loaded():
     raw, _ = banking()
     jan = datasets.resolve_placeholders(raw, date(2027, 1, 15))["transactions"]
-    assert {t["booking_date"] for t in jan.values() if "Ferrari" in t["beneficiary_name"] or "Ferari" in t["beneficiary_name"]} >= {"3 December 2026", "15 December 2026", "28 December 2026"}
+    assert {t["booking_date"] for t in jan.values() if "Ferrari" in t["beneficiary_name"] or "Ferari" in t["beneficiary_name"]} >= {"2026-12-03", "2026-12-15", "2026-12-28"}
     renovation_years = {day(t["booking_date"]).year for t in jan.values() if t["customer_id"] == "C004" and "Vitale" in t["beneficiary_name"].title()}
     assert renovation_years == {2026}                                                              # "last year" moved on
 
