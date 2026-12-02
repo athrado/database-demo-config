@@ -90,6 +90,7 @@ in a `json` column. You can see and edit rows in the Azure portal (Storage brows
 | `.github/workflows/tests.yml` | GitHub Actions: runs the tests on every push. |
 | `render.py` | Turns any record into cards with icons and badges. |
 | `make_documents.py` | Makes sample PDFs and a documents page per customer, for hosting in Blob Storage (section 7). |
+| `publish_documents.py` | The **Update documents** button: password check and upload of those files from the app (section 7). |
 | `teneo/ExtDataStore.groovy` | The Groovy client the Teneo solution uses (same data layout as `store.py`). |
 | `teneo/tools/*.groovy` | The bodies of the seven toolkit tools: `read_record`, `list_records`, `find_records`, `load_customer_context`, `write_record`, `set_field`, `delete_record`. |
 | `test_*.py` | Tests. The Azure code is tested against the free Azurite emulator, not real Azure. |
@@ -488,6 +489,91 @@ Good to know:
 - **If the documents page downloads instead of showing:** the file's content type must be `text/html`. Uploading with `upload-batch` sets it from the extension; if it still downloads, re-upload that file with `--content-type text/html`.
 - In a Teams chat, send links as normal `https://` links. The long token is fine.
 
+### Updating the PDFs, and changing their content or layout
+
+The PDFs and the customer pages are **files made by `make_documents.py`** and uploaded to the container. The app and the Teneo flows only hold links to them, so changing a document always means: generate again, upload again. Nothing happens automatically when the data changes: press the button, or run the script.
+
+**When to regenerate**
+- You changed transactions, customers or accounts in the config (`datasets/banking/data.json`), for example a new amount, a new `doc_id`, or dates that moved on (relative dates such as `{{today-3d}}` are resolved on the day you run the script).
+- You changed the content or the layout of the documents (below).
+- You switched `EXT_DATA_DOCS_URL` or added or removed a SAS token. The pages contain the links, so make them again.
+
+**How to update the files**
+
+There are two ways: the button in the app (A), or the command line (B). Both build the same files.
+
+**A. The button in the app: Update documents (PDFs)**
+
+In the sidebar, below the dataset buttons, the expander **📄 Update documents (PDFs)** makes every PDF and customer page of the selected config **from the database as it is now** and uploads them to the container, replacing the files with the same names (nothing is deleted). It asks for a password first; with a wrong one nothing is built or uploaded, and after five wrong tries the page is locked until it is reloaded. The pages always get plain links made from the doc ids and the address in `EXT_DATA_DOCS_URL` (plus `EXT_DATA_DOCS_SAS`, if you use one), so an old link stored in the table cannot get on a page. If the links stored in the table differ from them, the app says so: press **Reset database** or **Update database** to refresh them. Every file is uploaded with `Cache-Control: no-cache`, so browsers do not keep showing an old copy.
+
+It needs three settings, in `.env` or in the Streamlit secrets. Without all three the expander only says what is missing and has no button:
+
+```
+EXT_DATA_DOCS_URL=https://<account>.blob.core.windows.net/documents
+EXT_DATA_DOCS_WRITE_SAS=<a token that may create and write files in that container>
+EXT_DATA_ADMIN_PASSWORD=<the password the button asks for>
+```
+
+Create the write token yourself (it changes your Azure account), separate from the read token of the links. Use a stored access policy so you can switch it off later (portal: container → *Access policy* → *Add policy*, name `demo-write`, permissions **Create** and **Write** only, an expiry; then *Shared access tokens* with that policy), or:
+
+```bash
+az storage container policy create --account-name <account> --container-name documents --name demo-write --permissions cw --expiry 2027-06-30T00:00Z --auth-mode login
+az storage container generate-sas --account-name <account> --name documents --policy-name demo-write --https-only --account-key "<account key>" -o tsv
+```
+
+Good to know:
+
+- The write token is used only for the upload requests. It never goes into a link, a page or a message; an upload error shows Azure's reason without the address.
+- The password is one shared secret that stops casual clicks. It is not a per-person login: anyone who knows it, and who can open the app, can replace the documents. Keep the app restricted to invited people (section 8).
+- Revoke the button at any time by deleting the policy `demo-write` (portal: container → *Access policy*) or by removing `EXT_DATA_ADMIN_PASSWORD`.
+- Neither **Update database** nor **Reset database** asks for this password.
+- The button is not shown in the `demo=...` views.
+
+**B. On the command line**
+
+1. Make sure `.env` has `EXT_DATA_DOCS_URL` (and, only for a private container, `EXT_DATA_DOCS_SAS`), then generate:
+   ```bash
+   python make_documents.py                      # the banking config -> documents_out/banking/
+   python make_documents.py --config banking2    # another config -> documents_out/banking2/
+   ```
+   It writes one `DOCxxxx.pdf` per transaction that has a `doc_id`, and one `documents-<customer id>.html` per customer. Existing files in the output folder are overwritten.
+2. Upload the folder and **overwrite**:
+   ```bash
+   az storage blob upload-batch --account-name <account> --destination documents --source documents_out/banking --overwrite --auth-mode login
+   ```
+   (Or portal: container, *Upload*, select the files, tick *Overwrite if files already exist*.) The file names stay the same, so no link in the data changes and you do **not** need to reset the database.
+3. **Look at it in a private window.** An upload with `az` sets no cache headers, so a browser can keep showing the old copy for a while: hard refresh with Ctrl+F5, or add `?v=2` to the address. (Files uploaded with the button are marked `no-cache`, so a refresh is enough.)
+
+Good to know:
+
+- The command line script reads the config's seed data in `datasets/<name>/data.json`, **not** the live table. Edits you made in the Streamlit app are not in those PDFs until you press **Update seed data** (or change the seed file). The button (A) reads the live table. Run `git pull` first if a colleague changed the seed.
+- To **add a document** for a transaction, give it a `doc_id` (e.g. `DOC8030`), a `doc_category`, a `doc_title` and `"doc_url": "{{docs:DOC8030.pdf}}"` in the seed data, generate, upload, then load the config again so the new link is in the table. A colleague who only adds his own PDFs to the same container just uploads them under new names and uses `{{docs:NAME.pdf}}` in the data; the script never deletes anything.
+- Files you uploaded that the script does not make (other names) are left alone by `upload-batch --overwrite`.
+
+**Changing the content of a PDF**
+
+Everything printed on a receipt comes from `build_pdf(tx, data)` in `make_documents.py`:
+
+- The **rows** (label and value pairs): edit the `rows` list. A row is `(label, value)`; add `, True` as a third item to give it the full width (for long text such as the description). Labels are upper-cased automatically, long values are shortened to fit their column, and a page holds up to 14 rows.
+- The **title and the colour** of the header band: the title is the transaction's `doc_category`. The colour per category is in `CATEGORY_COLOURS` (an RGB triple from 0 to 1); a category that is not listed uses `ACCENT`. Add a new category there, with the same name as in the data.
+- The **summary box** (amount and the status badge): the `headline=` and `badge=` arguments of `make_pdf`. Status colours are in `STATUS_COLOURS`.
+- The **bank name** in the header and the note at the bottom: `BANK` and `FOOTER` at the top of the file. Keep the note: it says the document is fictional.
+- Dates in the PDF are printed spelled out (15 October 2026) even though they are stored as `2026-10-15`; that is `datasets.day_text`.
+
+To check the result without uploading anything, generate and open a PDF from `documents_out/` locally.
+
+**Changing the layout of a PDF**
+
+The PDFs are written by hand, with no library, so the layout is plain coordinates in `make_pdf` (A4, 595 x 842 points, the origin at the bottom left, text in Helvetica). Each `_box(x, y, w, h, colour)`, `_line(...)` and `_text(x, y, size, text, bold, colour)` draws one thing; the header band, the summary box, the two columns of rows (`column_x`, `column_width`, a step of 48 points per row) and the footer are all in that one function. To move or resize something, change the numbers there.
+
+- Only the standard Helvetica font and its bold are available, and only the characters of Western European text (accents such as è and é work, other scripts do not). Use `text_width(text, size, bold)` to measure text when you need to align or fit it.
+- To add a logo or a table, you'd have to add a drawing step in `make_pdf`; there is no image support. A simple coloured box with text on it usually does the job.
+- Keep `test_documents.py` green: it reads the text back out of the generated PDFs. Run `python test_documents.py` after a change.
+
+**Changing the documents page**
+
+`customer_page(...)` builds one HTML page per customer. The text, the grouping by category (one block per `doc_category`, the newest first) and the list rows are in the Python code around the `<li>`; the whole look (colours, spacing, the dark mode, the header with the customer's initials) is the CSS in the `<style>` block of the same function. Edit it there and generate again. Keep each row a plain `<li><a href=...>`: the tests and the "documents overview" look of the app expect that shape.
+
 ## 8. GitHub and hosting the app
 
 **Why:** a hosted app (Streamlit Community Cloud) loses its local files at every restart. If **Update seed data** commits to GitHub, the seed data survives, every change has a message and a history, and the hosted app redeploys itself from it.
@@ -533,6 +619,8 @@ EXT_DATA_ACCOUNT_URL = "https://<storageaccount>.table.core.windows.net"
 EXT_DATA_SAS_TOKEN = "?sv=..."
 EXT_DATA_DOCS_URL = "https://<storageaccount>.blob.core.windows.net/documents"
 EXT_DATA_DOCS_SAS = "?sv=..."
+EXT_DATA_DOCS_WRITE_SAS = "sv=..."        # only for the Update documents button (section 7)
+EXT_DATA_ADMIN_PASSWORD = "..."          # the password that button asks for
 GITHUB_TOKEN = "github_pat_..."
 GITHUB_REPO = "<owner>/<repository>"
 GITHUB_BRANCH = "main"

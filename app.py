@@ -17,6 +17,8 @@ import streamlit as st
 
 import datasets
 import github_sync
+import make_documents
+import publish_documents
 import render
 import store as storage
 from store import META_COLLECTION, META_ID, StoreError, check_table, get_store
@@ -606,6 +608,48 @@ def add_dialog():
             done(f"Created the config “{ds.title}” and loaded its data into the new Azure table {table_name}.")
 
 
+# ---------------------------------------------------------------- documents (PDFs)
+def documents_section() -> None:
+    """Sidebar: make the PDFs and customer pages of this config from the database as it is now and upload them to the Blob container.
+    Only with the admin password, and only when the secrets for it are set."""
+    receipts = {tid: t for tid, t in data.get("transactions", {}).items() if t.get("doc_id")}
+    if DEMO_MODE or not receipts:                                   # the demo views hide the sidebar anyway
+        return
+    cfg = publish_documents.settings()
+    with st.expander("📄 Update documents (PDFs)"):
+        if cfg.missing():
+            st.caption("Not set up here. To turn it on, add " + ", ".join(f"`{name}`" for name in cfg.missing()) + " to the secrets (see the README, \"Updating the PDFs\").")
+            return
+        customers = data.get("customers", {})
+        st.caption(f"Makes {counted(len(receipts), 'PDF')} and {counted(len(customers), 'customer page')} from the database as it is now, and uploads them to "
+                   f"`{cfg.url}`, replacing the files with the same names. Nothing is deleted.")
+        if st.session_state.get("docs_wrong_tries", 0) >= publish_documents.MAX_TRIES:
+            st.error("Too many wrong passwords. Reload the page to try again.")
+            return
+        password = st.text_input("Password", type="password", key="docs_password")
+        if not st.button("Upload to Azure", width="stretch", key="docs_upload", help="Asks for the password first."):
+            return
+        verdict = publish_documents.check_password(st.session_state, password, cfg.password)
+        if verdict != "ok":
+            st.error("Too many wrong passwords. Reload the page to try again." if verdict == "locked" else "Wrong password.")
+            return
+        with st.spinner("Making and uploading the files…"):
+            files = make_documents.build_files(data)
+            uploaded, error = publish_documents.upload(files, cfg)
+        pdfs = sum(1 for name in uploaded if name.endswith(".pdf"))
+        if error:
+            st.error(f"Uploaded {counted(len(uploaded), 'file')} of {len(files)}, then stopped: {error}")
+            return
+        st.success(f"Updated {counted(pdfs, 'PDF')} and {counted(len(uploaded) - pdfs, 'page')} in the container.")
+        first = next((cid for cid in customers if any(t.get("customer_id") == cid for t in receipts.values())), None)
+        if first:
+            st.caption(f"Open [the page of {customers[first].get('name', first)}]({cfg.url}/documents-{first}.html) in a private window to see it.")
+        stale = [tid for tid, t in receipts.items() if t.get("doc_url") != datasets.resolve_placeholders("{{docs:%s.pdf}}" % t["doc_id"])]
+        if stale:
+            st.warning(f"The links stored in the database for {counted(len(stale), 'transaction')} differ from the ones now on the pages "
+                       "(an old address or token). Press **Reset database** or **Update database** to refresh them.")
+
+
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
     st.title("Database demo config")
@@ -652,6 +696,7 @@ with st.sidebar:
             reset_dialog()
         if st.button("🗑️ Delete template", width="stretch", disabled=bool(load_error), help="Removes the template: the seed data and the config of this dataset. Asks first."):
             delete_dialog()
+        documents_section()
     else:
         st.info("There are no datasets yet. Add one with Add New Dataset below.")
 
