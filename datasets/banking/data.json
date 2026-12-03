@@ -1443,14 +1443,14 @@
       "booking_date": "{{today-1d}}",
       "value_date": "{{today-1d}}",
       "payment_type": "card",
-      "beneficiary_name": "AMZN Mktp IT*2K4LX9",
+      "beneficiary_name": "Amazon Mktp IT*2K4LX9",
       "causale": "Acquisto online",
       "amount": -64.9,
       "currency": "EUR",
       "status": "completed",
       "doc_id": "DOC8040",
       "doc_category": "Card receipt",
-      "doc_title": "Card receipt - AMZN Mktp IT*2K4LX9",
+      "doc_title": "Card receipt - Amazon Mktp IT*2K4LX9",
       "doc_url": "{{docs:DOC8040.pdf}}"
     },
     "TX1041": {
@@ -1460,14 +1460,14 @@
       "booking_date": "{{today-1d}}",
       "value_date": "{{today-1d}}",
       "payment_type": "card",
-      "beneficiary_name": "AMZN Mktp IT*2K4LX9",
+      "beneficiary_name": "Amazon Mktp IT*2K4LX9",
       "causale": "Acquisto online",
       "amount": -64.9,
       "currency": "EUR",
       "status": "completed",
       "doc_id": "DOC8041",
       "doc_category": "Card receipt",
-      "doc_title": "Card receipt - AMZN Mktp IT*2K4LX9",
+      "doc_title": "Card receipt - Amazon Mktp IT*2K4LX9",
       "doc_url": "{{docs:DOC8041.pdf}}"
     },
     "TX1042": {
